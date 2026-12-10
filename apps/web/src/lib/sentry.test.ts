@@ -29,7 +29,15 @@ describe('initSentry', () => {
     const opts = initMock.mock.calls[0]![0]
     // Directive 1: these are the privacy invariant; the test fails if any loosens.
     expect(opts.tracesSampleRate).toBe(0)
-    expect(opts.sendDefaultPii).toBe(false)
+    expect(opts.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false,
+      databaseQueryData: false,
+    })
     expect(opts.beforeSend).toBe(scrubEvent)
   })
 })

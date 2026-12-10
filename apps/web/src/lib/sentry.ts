@@ -26,7 +26,17 @@ export function initSentry(): void {
     dsn,
     environment: process.env.NODE_ENV,
     tracesSampleRate: 0, // errors only, no transaction/perf payloads
-    sendDefaultPii: false, // no cookies, Authorization header, or client IP
+    // Sentry 11 dropped sendDefaultPii and collects everything by default. Turn every request
+    // and user field off explicitly. userInfo: false also stops client-IP capture.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false, // locals can hold statement bytes or parsed rows
+      databaseQueryData: false,
+    },
     beforeSend: scrubEvent,
   })
 }
