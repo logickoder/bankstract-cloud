@@ -31,7 +31,11 @@ class Settings(BaseSettings):
 
     env: Literal["development", "production"] = "development"
 
-    audit_db_path: str = "./audit.sqlite"
+    # Postgres URL (Neon in prod, the infra/ compose `db` service locally). Required at boot.
+    database_url: str = ""
+    # Daily overage billing + audit retention as in-process loops (self-host, always-on boxes).
+    # False on scale-to-zero hosts: an external scheduler calls /v1/admin/cron/* instead.
+    in_process_schedulers: bool = True
 
     # 50 MB hard cap (PRD open-question B, locked). Enforced before the engine runs.
     max_upload_bytes: int = 52_428_800

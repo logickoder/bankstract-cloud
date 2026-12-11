@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-import sqlite3
+from .db import DBConnection
 
 
-def purge_owner_data(conn: sqlite3.Connection, owner: str) -> None:
+def purge_owner_data(conn: DBConnection, owner: str) -> None:
     """Delete every row tied to an owner across the worker DB (right to erasure, NDPR, /privacy).
     audit_log is keyed by api_key_id, so delete it via the owner's keys before the keys go. One
     transaction: either all of it lands or none of it does. Does NOT touch Paystack (the caller

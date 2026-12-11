@@ -3,9 +3,8 @@
 
 from __future__ import annotations
 
-import sqlite3
-
 from .clock import utcnow_iso
+from .db import DBConnection, IntegrityError
 
 
 class CycleTierStore:
@@ -13,7 +12,7 @@ class CycleTierStore:
     to TIERS) so a closed cycle's invoice is computed from the numbers that applied THEN, not
     whatever TIERS says at bill time. Directive 1: metadata only, no PDF payload."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: DBConnection) -> None:
         self._conn = conn
 
     def snapshot(
@@ -23,11 +22,11 @@ class CycleTierStore:
         # within the same cycle does not overwrite (Paystack churns the subscription on a plan
         # change, so a mid-cycle tier swap is sub re-creation, not an in-place edit).
         self._conn.execute(
-            "INSERT OR IGNORE INTO cycle_tiers "
-            "(owner, period_start, tier, monthly_cap, overage_kobo) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO cycle_tiers "
+            "(owner, period_start, tier, monthly_cap, overage_kobo) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT DO NOTHING",
             (owner, period_start, tier, monthly_cap, overage_kobo),
         )
-        self._conn.commit()
 
     def tiers_for_period(self, period_start: str) -> list[tuple[str, str, int, int]]:
         # (owner, tier, monthly_cap, overage_kobo) for every owner snapshotted in this cycle.
@@ -45,7 +44,7 @@ class OverageLedger:
     for the same cycle is a no-op, so the daily scheduler can fire repeatedly and survive
     restarts without double-billing. Directive 1: metadata only, no PDF payload."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: DBConnection) -> None:
         self._conn = conn
 
     def already_billed(self, owner: str, period_start: str) -> bool:
@@ -64,7 +63,6 @@ class OverageLedger:
                 "VALUES (?, ?, ?, ?)",
                 (owner, period_start, request_code, utcnow_iso()),
             )
-            self._conn.commit()
             return True
-        except sqlite3.IntegrityError:
+        except IntegrityError:
             return False

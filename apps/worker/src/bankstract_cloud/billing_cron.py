@@ -45,11 +45,12 @@ async def run_overage_billing(state: AppState, *, asof: datetime) -> list[Overag
 
     # 1. Freeze each active owner's tier economics for the CURRENT cycle while it is live, so
     #    when this cycle later closes it is billed against the cap + rate that applied now.
-    for owner, _customer, tier in state.subscriptions.billable_owners():
+    for owner, _customer, tier in await asyncio.to_thread(state.subscriptions.billable_owners):
         t = TIERS.get(tier)
         if t is None:
             continue
-        state.cycle_tiers.snapshot(
+        await asyncio.to_thread(
+            state.cycle_tiers.snapshot,
             owner=owner,
             period_start=cur_start,
             tier=t.name,
@@ -59,16 +60,17 @@ async def run_overage_billing(state: AppState, *, asof: datetime) -> list[Overag
 
     # 2. Bill the CLOSED cycle off its frozen snapshot, bounded to [since, cur_start).
     results: list[OverageBillingResult] = []
-    for owner, tier, monthly_cap, overage_kobo in state.cycle_tiers.tiers_for_period(since):
-        if state.overage_ledger.already_billed(owner, since):
+    periods = await asyncio.to_thread(state.cycle_tiers.tiers_for_period, since)
+    for owner, tier, monthly_cap, overage_kobo in periods:
+        if await asyncio.to_thread(state.overage_ledger.already_billed, owner, since):
             continue
-        _total, parses, _daily = state.audit.owner_usage(
-            owner, since_iso=since, until_iso=cur_start, tier="live"
+        _total, parses, _daily = await asyncio.to_thread(
+            state.audit.owner_usage, owner, since_iso=since, until_iso=cur_start, tier="live"
         )
         overage, amount = overage_for(parses, monthly_cap=monthly_cap, overage_kobo=overage_kobo)
         request_code: str | None = None
         if amount > 0:
-            customer = state.subscriptions.customer_code_for_owner(owner)
+            customer = await asyncio.to_thread(state.subscriptions.customer_code_for_owner, owner)
             if not customer:
                 logger.warning("overage for owner %s but no Paystack customer; skipping", owner)
                 continue
@@ -84,8 +86,8 @@ async def run_overage_billing(state: AppState, *, asof: datetime) -> list[Overag
                 continue
         # Settle the cycle either way (a zero-overage cycle is still "done", so the next tick
         # skips it); only an actual invoice counts as a result.
-        settled = state.overage_ledger.record(
-            owner=owner, period_start=since, request_code=request_code
+        settled = await asyncio.to_thread(
+            state.overage_ledger.record, owner=owner, period_start=since, request_code=request_code
         )
         if settled and amount > 0:
             results.append(OverageBillingResult(owner, since, overage, amount, request_code))

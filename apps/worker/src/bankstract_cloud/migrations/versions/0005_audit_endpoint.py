@@ -13,10 +13,10 @@ Metadata only (Directive 1): no payload column, no signal codes, no counts.
 
 Image-rollback note: once a boot has stamped the DB at this revision, a container rolled back to
 a pre-0005 image will crash-loop at startup (its alembic cannot resolve this revision id).
-Recovery on the box:
-    sqlite3 /data/audit.sqlite "ALTER TABLE audit_log DROP COLUMN endpoint;
+Recovery:
+    psql "$DATABASE_URL" -c "ALTER TABLE audit_log DROP COLUMN endpoint;
         UPDATE alembic_version SET version_num = '0004_drop_api_keys_env';"
-(i.e. this file's downgrade() plus re-stamping), or restore the nightly R2 backup.
+(i.e. this file's downgrade() plus re-stamping), or restore a Neon point-in-time branch.
 """
 
 from __future__ import annotations

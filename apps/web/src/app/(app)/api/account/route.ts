@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Jeffery Orazulike
 
-import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
-import { db } from '@/lib/db'
-import { account, session, user, verification } from '@/lib/db/schema'
+import { deleteAuthAccount } from '@/lib/db'
 import { accountDeletedEmail } from '@/lib/email/account-deleted'
 import { sendEmail } from '@/lib/email/send'
 import { requireUser } from '@/lib/session'
@@ -32,14 +30,9 @@ export async function DELETE() {
   }
 
   // Delete the auth records atomically. Explicit child deletes (not just FK cascade) guarantee
-  // sessions, OAuth accounts + their tokens, and magic-link tokens are gone even if SQLite FK
+  // sessions, OAuth accounts + their tokens, and magic-link tokens are gone even if FK
   // enforcement is off on the connection.
-  await db.batch([
-    db.delete(session).where(eq(session.userId, u.id)),
-    db.delete(account).where(eq(account.userId, u.id)),
-    db.delete(verification).where(eq(verification.identifier, u.email)),
-    db.delete(user).where(eq(user.id, u.id)),
-  ])
+  await deleteAuthAccount(u.id, u.email)
 
   // NDPR closure. Fire-and-forget: a mail failure must not fail the erasure.
   void sendEmail({ to: u.email, ...accountDeletedEmail() }).catch(() => {})

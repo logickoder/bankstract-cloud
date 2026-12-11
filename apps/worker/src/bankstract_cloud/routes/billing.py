@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any, cast
@@ -70,7 +71,7 @@ async def admin_subscribe(
     description="Admin-only. The owner's tier, status (active/inactive/none), and current period "
     "end. The dashboard reads this; the worker is the source of truth.",
 )
-async def admin_subscription_status(
+def admin_subscription_status(
     owner: str = Query(..., min_length=1),
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
@@ -94,12 +95,16 @@ async def admin_charge_overage(
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
 ) -> OverageChargeResponse:
-    report = overage_report_for_owner(
-        state.audit, state.subscriptions, owner, since_iso=current_period_start_iso()
+    report = await asyncio.to_thread(
+        overage_report_for_owner,
+        state.audit,
+        state.subscriptions,
+        owner,
+        since_iso=current_period_start_iso(),
     )
     if report.overage_amount_kobo <= 0:
         return OverageChargeResponse(owner=owner, overage_parses=0, request_code=None)
-    customer = state.subscriptions.customer_code_for_owner(owner)
+    customer = await asyncio.to_thread(state.subscriptions.customer_code_for_owner, owner)
     if not customer:
         raise HTTPException(status_code=404, detail="no Paystack customer for owner")
     try:
@@ -133,9 +138,14 @@ async def paystack_webhook(request: Request, state: AppState = Depends(get_state
         return Response(status_code=200)
     data = cast("dict[str, Any]", data_raw)
     # Paystack sends no event id; dedup on event type + the data object's id (txn/sub id).
-    if not state.subscriptions.record_event(f"{event_type}:{data.get('id')}"):
+    event_key = f"{event_type}:{data.get('id')}"
+    if not await asyncio.to_thread(state.subscriptions.record_event, event_key):
         return Response(status_code=200)
-    apply_webhook_event(
-        state.subscriptions, event_type, data, tier_by_plan=state.settings.tier_by_paystack_plan
+    await asyncio.to_thread(
+        apply_webhook_event,
+        state.subscriptions,
+        event_type,
+        data,
+        tier_by_plan=state.settings.tier_by_paystack_plan,
     )
     return Response(status_code=200)

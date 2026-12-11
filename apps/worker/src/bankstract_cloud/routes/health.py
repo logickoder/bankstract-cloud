@@ -29,7 +29,7 @@ async def healthz() -> HealthResponse:
     description="Reports whether the audit DB and the parsing engine are reachable. "
     "`degraded` means one is down and the worker should not take traffic.",
 )
-async def readyz(state: AppState = Depends(get_state)) -> ReadyResponse:
+def readyz(state: AppState = Depends(get_state)) -> ReadyResponse:
     db_ok = True
     try:
         state.audit.count_success_for_key("__probe__", since_iso="1970-01-01T00:00:00+00:00")

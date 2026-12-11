@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
+
+from .db import DBConnection
 
 
 # The usage-to-paid funnel, derived entirely from data we already keep (audit_log, api_keys,
@@ -18,16 +19,20 @@ class Funnel:
     active_subscriptions: int
 
 
-def funnel(conn: sqlite3.Connection) -> Funnel:
+def funnel(conn: DBConnection) -> Funnel:
     def count(sql: str) -> int:
         row = conn.execute(sql).fetchone()
-        return int(row[0]) if row else 0
+        return int(row["n"]) if row else 0
 
     return Funnel(
         demo_parses=count(
-            "SELECT COUNT(*) FROM audit_log WHERE api_key_id NOT IN (SELECT id FROM api_keys)"
+            "SELECT COUNT(*) AS n FROM audit_log WHERE api_key_id NOT IN (SELECT id FROM api_keys)"
         ),
-        api_parses=count("SELECT COUNT(*) FROM audit_log a JOIN api_keys k ON a.api_key_id = k.id"),
-        owners=count("SELECT COUNT(DISTINCT owner) FROM api_keys WHERE owner IS NOT NULL"),
-        active_subscriptions=count("SELECT COUNT(*) FROM subscriptions WHERE status = 'active'"),
+        api_parses=count(
+            "SELECT COUNT(*) AS n FROM audit_log a JOIN api_keys k ON a.api_key_id = k.id"
+        ),
+        owners=count("SELECT COUNT(DISTINCT owner) AS n FROM api_keys WHERE owner IS NOT NULL"),
+        active_subscriptions=count(
+            "SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'active'"
+        ),
     )

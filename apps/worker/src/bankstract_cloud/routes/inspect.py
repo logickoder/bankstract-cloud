@@ -78,10 +78,12 @@ async def inspect(
         # before the audit write: a report the API cannot serialize must not count as a parse.
         wire = IntegrityReportOut.model_validate(report.to_dict())
     except (UnsupportedStatementError, EngineError) as exc:
-        return fail_response(state, ctx, pdf.filename, byte_count, exc, _ENDPOINT)
+        return await fail_response(state, ctx, pdf.filename, byte_count, exc, _ENDPOINT)
     except ValidationError:
         # Fixed message: pydantic's own text quotes the offending value, which is statement text.
-        return fail_response(state, ctx, pdf.filename, byte_count, _UNREADABLE_REPORT, _ENDPOINT)
+        return await fail_response(
+            state, ctx, pdf.filename, byte_count, _UNREADABLE_REPORT, _ENDPOINT
+        )
     finally:
         # The tuple also holds the bytes, so drop both references (Directive 1).
         del data, admitted
@@ -90,7 +92,7 @@ async def inspect(
     # exception. That is a 200 for the caller, but not a parse we count or bill: "if the engine
     # cannot read it, you do not pay". Metadata only: never the signals, their codes, or detail.
     unreadable = any(signal.code == _UNREADABLE for signal in wire.signals)
-    audit_request(
+    await audit_request(
         state,
         ctx,
         pdf.filename,

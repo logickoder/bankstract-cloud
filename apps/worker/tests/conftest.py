@@ -3,14 +3,15 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import httpx
+import psycopg
 import pytest
 from bankstract import ParseResult, ProgressCallback, ProgressEvent, Transaction
 from fastapi.testclient import TestClient
@@ -125,10 +126,7 @@ class Harness:
     paystack_secret: str  # signs webhook fixtures (HMAC-SHA512)
 
 
-def _make_harness(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, admin_token: str
-) -> Iterator[Harness]:
-    monkeypatch.setenv("AUDIT_DB_PATH", str(tmp_path / "audit.sqlite"))
+def _make_harness(monkeypatch: pytest.MonkeyPatch, *, admin_token: str) -> Iterator[Harness]:
     monkeypatch.setenv("DEMO_API_KEY", DEMO_KEY)
     monkeypatch.setenv("ADMIN_API_TOKEN", admin_token)
     monkeypatch.setenv("MAX_UPLOAD_BYTES", str(MAX_BYTES))
@@ -145,6 +143,19 @@ def _make_harness(
     monkeypatch.setenv("PAYSTACK_PLAN_SCALE_ANNUAL", "")
     monkeypatch.setenv("DEMO_RATE_LIMIT_MAX", "5")
     monkeypatch.setenv("TEST_TIER_MONTHLY_CAP", "3")
+    # Each test gets a fresh schema so migrations run from zero. The DB is a throwaway: the
+    # suite drops everything in it.
+    pg_url = os.environ.get("TEST_DATABASE_URL", "")
+    if not pg_url:
+        pytest.fail(
+            "TEST_DATABASE_URL is not set. The worker suite runs against a throwaway Postgres. "
+            "Run: docker compose -f infra/docker-compose.yml up -d db, then set "
+            "TEST_DATABASE_URL=postgresql://bankstract:bankstract@localhost:5432/bankstract_test"
+        )
+    monkeypatch.setenv("DATABASE_URL", pg_url)
+    with psycopg.connect(pg_url, autocommit=True) as pg:
+        pg.execute("DROP SCHEMA public CASCADE")
+        pg.execute("CREATE SCHEMA public")
 
     from bankstract_cloud.config import get_settings
     from bankstract_cloud.main import app
@@ -165,11 +176,11 @@ def _make_harness(
 
 
 @pytest.fixture
-def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
-    yield from _make_harness(tmp_path, monkeypatch, admin_token=ADMIN_TOKEN)
+def harness(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
+    yield from _make_harness(monkeypatch, admin_token=ADMIN_TOKEN)
 
 
 @pytest.fixture
-def harness_no_admin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
+def harness_no_admin(monkeypatch: pytest.MonkeyPatch) -> Iterator[Harness]:
     # Admin token unset → key management is disabled (the empty-token footgun guard).
-    yield from _make_harness(tmp_path, monkeypatch, admin_token="")
+    yield from _make_harness(monkeypatch, admin_token="")

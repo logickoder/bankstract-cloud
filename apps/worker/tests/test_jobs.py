@@ -116,8 +116,8 @@ def test_poll_snapshot_reaches_done(harness: Harness, monkeypatch: pytest.Monkey
 def test_an_audit_write_failure_does_not_fail_a_finished_job(
     harness: Harness, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The parse succeeded and the result is stored. A broken audit write (SQLite locked, disk
-    # full) must not tell the caller their statement failed.
+    # The parse succeeded and the result is stored. A broken audit write (DB unreachable,
+    # pool exhausted) must not tell the caller their statement failed.
     monkeypatch.setattr("bankstract.parse", fake_parse(("walk_page", 1, 1)))
 
     def broken_audit(*_args: object, **_kwargs: object) -> None:

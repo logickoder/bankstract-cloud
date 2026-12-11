@@ -44,10 +44,7 @@ ENV NEXT_PUBLIC_BETTER_AUTH_URL=$NEXT_PUBLIC_BETTER_AUTH_URL \
     NEXT_TELEMETRY_DISABLED=1 \
     # Build-only placeholder so Better Auth init during prerender doesn't error; the runtime value
     # is supplied by compose (and MUST be a real secret) and overrides this.
-    BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime \
-    # Next's "collect page data" eagerly opens the libSQL client; point it at a writable throwaway
-    # during the build. The runtime AUTH_DB_PATH (the volume) overrides it.
-    AUTH_DB_PATH=/tmp/build-auth.db
+    BETTER_AUTH_SECRET=build-only-placeholder-not-used-at-runtime
 RUN pnpm --filter web build
 
 WORKDIR /repo/apps/web
@@ -55,5 +52,5 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 EXPOSE 3000
-# Create the auth schema in the mounted volume (AUTH_DB_PATH), then serve. Idempotent.
+# Create the auth schema in AUTH_DATABASE_URL, then serve. Idempotent.
 CMD ["sh", "-c", "pnpm exec drizzle-kit push --force && pnpm start"]

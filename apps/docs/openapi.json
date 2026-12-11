@@ -1659,6 +1659,7 @@
         "properties": {
           "pdf": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Pdf"
           },
@@ -1695,6 +1696,7 @@
         "properties": {
           "pdf": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Pdf"
           },
@@ -1738,6 +1740,7 @@
         "properties": {
           "pdf": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Pdf"
           },
@@ -1774,6 +1777,7 @@
         "properties": {
           "pdf": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Pdf"
           },

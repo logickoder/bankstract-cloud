@@ -71,7 +71,7 @@ Then register the route in your proxy: hostname `<PUBLIC_ORIGIN host>` -> `caddy
 
 ## Continuous deploy
 
-Push to `main` deploys itself - no SSH by hand. The [`Deploy infra-prod`](../.github/workflows/infra-prod-deploy.yml) workflow builds the `web` + `worker` images for `linux/amd64` (the box is x86), pushes them to GHCR, then SSHes the box to `git pull && docker compose pull && up -d`. The 4GB box only runs containers; it never builds (that would OOM on `next build`).
+Retired. This stack no longer deploys from CI; prod moved to Vercel + Cloud Run + Neon (see `docs/rules/infra.md`). Kept until the box is torn down.
 
 One-time setup:
 

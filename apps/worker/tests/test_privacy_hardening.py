@@ -99,7 +99,6 @@ def test_purge_older_than_respects_window(harness: Harness) -> None:
         "parser_detected, success, error_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         ("old-row", old_ts, "k", None, 1, None, 1, None),
     )
-    state.conn.commit()
     _record(harness, "k")  # a fresh row (now)
 
     removed = state.audit.purge_older_than(90)
@@ -158,7 +157,6 @@ def _insert_sub(harness: Harness, owner: str, *, status: str, code: str | None) 
         "VALUES (?, ?, ?, ?, ?)",
         (owner, f"CUS_{owner}", code, status, utcnow_iso()),
     )
-    harness.client.app.state.app_state.conn.commit()
 
 
 def _insert_active_sub(harness: Harness, owner: str) -> None:

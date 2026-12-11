@@ -32,7 +32,7 @@ Routing lives in [`Caddyfile`](./Caddyfile). The 52 MB `request_body` cap matche
 
 ## Privacy + state
 
-- The worker parses in memory and writes **nothing** to disk except the metadata-only audit log (`/data/audit.sqlite` on the `audit` volume). No PDF bytes, no transaction data.
+- The worker parses in memory and writes **nothing** to disk. Metadata only (API keys, audit rows, rate-limit counters, billing state) goes to the bundled `db` Postgres service (`pgdata` volume). No PDF bytes, no transaction data.
 - The browser never sees `DEMO_API_KEY`. The demo's server route attaches it. `DEMO_API_KEY` must be identical for the `worker` and `demo` services (the compose file wires both from the same variable).
 
 ## Production

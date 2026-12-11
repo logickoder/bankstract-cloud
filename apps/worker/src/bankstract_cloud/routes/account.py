@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .. import __version__
@@ -59,7 +61,7 @@ async def banks(_: AuthContext = Depends(require_auth)) -> BanksResponse:
     description="Successful parses across the key owner's keys this cycle, the tier cap, and the "
     "projected overage in NGN. Failed parses never count.",
 )
-async def usage(
+def usage(
     ctx: AuthContext = Depends(require_auth),
     state: AppState = Depends(get_state),
 ) -> UsageResponse:
@@ -91,7 +93,7 @@ async def usage(
     description="Admin-only. Aggregates audit metadata across all keys owned by `owner` "
     "for the current cycle. Powers the dashboard Overview + Usage.",
 )
-async def admin_usage(
+def admin_usage(
     owner: str = Query(..., min_length=1),
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
@@ -128,7 +130,7 @@ async def admin_usage(
     description="Admin-only. The usage-to-paid funnel derived from existing metadata: demo parses, "
     "API parses, owners with a key, and active subscriptions. No client tracking.",
 )
-async def admin_metrics(
+def admin_metrics(
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
 ) -> FunnelResponse:
@@ -158,8 +160,8 @@ async def delete_owner(
     # orphaned. Cancel whenever a subscription_code exists, regardless of our LOCAL status: a
     # failed renewal deactivates us locally (charter D3, no dunning grace) while Paystack keeps
     # the subscription live and retries the card. disable_subscription is idempotent.
-    code = state.subscriptions.subscription_code_for_owner(owner)
-    status = state.subscriptions.status_for_owner(owner).status
+    code = await asyncio.to_thread(state.subscriptions.subscription_code_for_owner, owner)
+    status = (await asyncio.to_thread(state.subscriptions.status_for_owner, owner)).status
     if code:
         if state.paystack.enabled:
             try:
@@ -175,5 +177,5 @@ async def delete_owner(
             status_code=409,
             detail="cannot cancel the subscription automatically; contact support before deleting",
         )
-    purge_owner_data(state.conn, owner)
+    await asyncio.to_thread(purge_owner_data, state.conn, owner)
     return {"ok": True}

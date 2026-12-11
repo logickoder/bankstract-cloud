@@ -8,6 +8,13 @@ import type { NextConfig } from 'next'
 
 const monorepoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
+// Env origins may arrive bare (host only) or with a trailing slash. Normalize both the same way.
+function origin(raw: string | undefined): string | undefined {
+  const trimmed = raw?.replace(/\/+$/, '')
+  if (!trimmed) return undefined
+  return /^https?:\/\//.test(trimmed) ? trimmed : `https://${trimmed}`
+}
+
 // The single prod web app: / marketing, /demo, /app dashboard. One Next runtime, one /_next,
 // no basePath (each surface is a real route segment). Docs lives on Cloudflare Pages at /docs.
 const config: NextConfig = {
@@ -21,15 +28,37 @@ const config: NextConfig = {
     '@bankstract/types',
     '@bankstract/ui',
   ],
-  // libSQL client ships prebuilt native bits; keep it external so it isn't bundled.
-  serverExternalPackages: ['@libsql/client', 'libsql'],
+  // Keep the Node DB driver external so Next doesn't try to bundle it.
+  serverExternalPackages: ['pg'],
   turbopack: {},
-  // Local dev only: /docs is a separate app (Cloudflare Pages behind the proxy in prod), so proxy it
-  // from the docs dev server (`pnpm --filter docs dev`, port 3200) to keep one origin, like prod.
+  // Local dev: proxy /docs from the docs dev server (port 3200) to keep one origin.
+  // PaaS prod (Vercel, no Caddy in front): proxy /v1/*, /healthz, /readyz -> WORKER_URL and
+  // /docs/* -> DOCS_UPSTREAM so bankstract.logickoder.dev keeps the same single-origin paths.
   rewrites() {
-    if (process.env.NODE_ENV === 'production') return Promise.resolve([])
-    const docs = process.env.DOCS_DEV_ORIGIN ?? 'http://localhost:3200'
-    return Promise.resolve([{ source: '/docs/:path*', destination: `${docs}/docs/:path*` }])
+    if (process.env.NODE_ENV !== 'production') {
+      const docs = process.env.DOCS_DEV_ORIGIN ?? 'http://localhost:3200'
+      return Promise.resolve([{ source: '/docs/:path*', destination: `${docs}/docs/:path*` }])
+    }
+    if (!process.env.VERCEL && process.env.NEXT_ENABLE_PROXY_REWRITES !== '1') {
+      return Promise.resolve([])
+    }
+    const rules: Array<{ source: string; destination: string }> = []
+    const worker = origin(process.env.WORKER_URL)
+    if (worker) {
+      rules.push(
+        { source: '/v1/:path*', destination: `${worker}/v1/:path*` },
+        { source: '/healthz', destination: `${worker}/healthz` },
+        { source: '/readyz', destination: `${worker}/readyz` },
+      )
+    }
+    const docs = origin(process.env.DOCS_UPSTREAM)
+    if (docs) {
+      rules.push(
+        { source: '/docs', destination: `${docs}/docs` },
+        { source: '/docs/:path*', destination: `${docs}/docs/:path*` },
+      )
+    }
+    return Promise.resolve(rules)
   },
 }
 

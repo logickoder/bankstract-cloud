@@ -3,11 +3,11 @@
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from typing import Any, cast
 
 from .clock import utcnow_iso
+from .db import DBConnection, IntegrityError
 
 _ACTIVE = "active"
 _INACTIVE = "inactive"
@@ -23,10 +23,10 @@ class SubscriptionStatus:
 
 
 class SubscriptionStore:
-    """SQLite-backed Paystack subscription state, keyed by owner. The worker is the source
+    """Postgres-backed Paystack subscription state, keyed by owner. The worker is the source
     of truth for enforcement; the dashboard reads it. No PDF payload data (Directive 1)."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: DBConnection) -> None:
         self._conn = conn
 
     def status_for_owner(self, owner: str) -> SubscriptionStatus:
@@ -74,9 +74,8 @@ class SubscriptionStore:
                 "INSERT INTO webhook_events (event_key, received_at) VALUES (?, ?)",
                 (event_key, utcnow_iso()),
             )
-            self._conn.commit()
             return True
-        except sqlite3.IntegrityError:
+        except IntegrityError:
             return False
 
     def map_customer(self, *, owner: str, customer_code: str) -> None:
@@ -89,7 +88,6 @@ class SubscriptionStore:
             "updated_at = excluded.updated_at",
             (owner, customer_code, _INACTIVE, utcnow_iso()),
         )
-        self._conn.commit()
         # A subscription.create may have raced ahead of this charge.success and parked its
         # activation (no owner row existed to update). Now the row exists: apply and clear it.
         self._apply_pending(customer_code)
@@ -136,7 +134,6 @@ class SubscriptionStore:
                     utcnow_iso(),
                 ),
             )
-        self._conn.commit()
 
     def _apply_pending(self, customer_code: str) -> None:
         row = self._conn.execute(
@@ -162,7 +159,6 @@ class SubscriptionStore:
         self._conn.execute(
             "DELETE FROM pending_activations WHERE customer_code = ?", (customer_code,)
         )
-        self._conn.commit()
 
     def deactivate_by_customer(self, customer_code: str) -> None:
         self._conn.execute(
@@ -174,7 +170,6 @@ class SubscriptionStore:
         self._conn.execute(
             "DELETE FROM pending_activations WHERE customer_code = ?", (customer_code,)
         )
-        self._conn.commit()
 
 
 def apply_webhook_event(

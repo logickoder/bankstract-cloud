@@ -11,11 +11,11 @@ now exists only inside the key string itself, derived from tier at the single mi
 
 Image-rollback note: once a boot has stamped the DB at this revision, a container rolled back
 to a pre-0004 image will crash-loop at startup (its alembic cannot resolve this revision id).
-Recovery on the box:
-    sqlite3 /data/audit.sqlite "ALTER TABLE api_keys ADD COLUMN env TEXT NOT NULL DEFAULT 'live';
+Recovery:
+    psql "$DATABASE_URL" -c "ALTER TABLE api_keys ADD COLUMN env TEXT NOT NULL DEFAULT 'live';
         UPDATE api_keys SET env = 'test' WHERE tier = 'test';
         UPDATE alembic_version SET version_num = '0003_pending_activations';"
-(i.e. this file's downgrade() plus re-stamping), or restore the nightly R2 backup.
+(i.e. this file's downgrade() plus re-stamping), or restore a Neon point-in-time branch.
 """
 
 from __future__ import annotations

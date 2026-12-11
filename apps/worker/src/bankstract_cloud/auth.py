@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import hmac
 import secrets
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
+
+from .db import DBConnection, Row
 
 # API key format: bsk_<env>_<random32>. The <env> segment ("live" or "test") is derived from
 # the tier at mint time and exists only in the string: tier is the single stored truth, and
@@ -71,7 +72,7 @@ class KeyRecord:
 _KEY_COLUMNS = "id, name, lookup_prefix, tier, owner, created_at, revoked_at"
 
 
-def _key_record(row: sqlite3.Row) -> KeyRecord:
+def _key_record(row: Row) -> KeyRecord:
     return KeyRecord(
         id=row["id"],
         name=row["name"],
@@ -92,10 +93,10 @@ def generate_api_key(tier: str) -> tuple[str, str]:
 
 
 class KeyStore:
-    """SQLite-backed API key store. The anonymous demo key is matched from config,
+    """Postgres-backed API key store. The anonymous demo key is matched from config,
     never stored in the DB."""
 
-    def __init__(self, conn: sqlite3.Connection, *, demo_api_key: str = "") -> None:
+    def __init__(self, conn: DBConnection, *, demo_api_key: str = "") -> None:
         self._conn = conn
         self._demo_api_key = demo_api_key
 
@@ -117,7 +118,6 @@ class KeyStore:
                 datetime.now(UTC).isoformat(),
             ),
         )
-        self._conn.commit()
         return IssuedKey(id=key_id, raw_key=raw, lookup_prefix=prefix, tier=tier)
 
     def list_keys(self, *, owner: str | None = None) -> list[KeyRecord]:
@@ -137,7 +137,6 @@ class KeyStore:
             "UPDATE api_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
             (datetime.now(UTC).isoformat(), key_id),
         )
-        self._conn.commit()
         return cur.rowcount > 0
 
     def active_test_key(self, owner: str) -> KeyRecord | None:
@@ -160,7 +159,6 @@ class KeyStore:
             "WHERE owner = ? AND tier = 'test' AND revoked_at IS NULL",
             (datetime.now(UTC).isoformat(), owner),
         )
-        self._conn.commit()
         return self.issue("Test key", "test", owner=owner)
 
     def authenticate(self, raw_key: str) -> AuthContext | None:

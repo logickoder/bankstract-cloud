@@ -22,15 +22,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    AUDIT_DB_PATH=/data/audit.sqlite \
     BANKSTRACT_CLOUD_ENV=production
 
-# Audit DB (metadata-only) persists on a volume; nothing else is written to disk.
-RUN mkdir -p /data
-VOLUME ["/data"]
+# Nothing is written to disk. Keys, audit and billing state live in Postgres (DATABASE_URL).
 
 EXPOSE 8000
 
 # Single process only (no --workers). The async parse-job store (jobs.py) is in-memory, so multiple
 # workers would not share jobs and a stream/poll could land on a process that never saw the job.
-CMD ["uvicorn", "bankstract_cloud.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Respects PORT (Cloud Run injects PORT=8080; defaults to 8000 for local/self-host).
+CMD ["sh", "-c", "exec uvicorn bankstract_cloud.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

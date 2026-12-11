@@ -27,7 +27,7 @@ from .overage_ledger import CycleTierStore, OverageLedger
 from .paystack import PaystackClient
 from .rate_limit import RateLimiter
 from .responses import class_for_status, error_response
-from .routes import account, billing, health, inspect, keys, parse, redact
+from .routes import account, billing, cron, health, inspect, keys, parse, redact
 from .state import AppState
 from .subscriptions import SubscriptionStore
 
@@ -48,8 +48,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # file stays in memory; anything larger is rejected in admit_upload before it can matter. Set
     # here (not at import) so it tracks the settings the app actually runs with.
     MultiPartParser.spool_max_size = settings.max_upload_bytes
-    run_migrations(settings.audit_db_path)
-    conn = connect(settings.audit_db_path)
+    run_migrations(settings.database_url)
+    conn = connect(settings.database_url, pool_size=settings.parse_max_concurrent + 2)
     app.state.app_state = AppState(
         settings=settings,
         keystore=KeyStore(conn, demo_api_key=settings.demo_api_key),
@@ -69,16 +69,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         ),
         conn=conn,
     )
-    scheduler = asyncio.create_task(billing_scheduler(app.state.app_state))
-    sweeper = asyncio.create_task(_job_sweeper(app.state.app_state))
-    retention = asyncio.create_task(_retention_sweeper(app.state.app_state))
+    tasks = [asyncio.create_task(_job_sweeper(app.state.app_state))]
+    if settings.in_process_schedulers:
+        tasks.append(asyncio.create_task(billing_scheduler(app.state.app_state)))
+        tasks.append(asyncio.create_task(_retention_sweeper(app.state.app_state)))
     try:
         yield
     finally:
         # Stop the background tasks before closing the shared connection they would otherwise use.
-        for task in (scheduler, sweeper, retention):
+        for task in tasks:
             task.cancel()
-        for task in (scheduler, sweeper, retention):
+        for task in tasks:
             with suppress(asyncio.CancelledError):
                 await task
         conn.close()
@@ -93,13 +94,11 @@ async def _job_sweeper(state: AppState) -> None:
 
 async def _retention_sweeper(state: AppState) -> None:
     # Storage limitation (NDPR, /privacy): purge audit metadata past the retention window.
-    # Runs once at boot, then daily. A transient DB error (e.g. "database is locked") must not
+    # Runs once at boot, then daily. A transient DB error (e.g. Postgres unreachable) must not
     # kill the task permanently, or retention silently stops until the next process restart.
     while True:
         try:
-            removed = state.audit.purge_older_than(state.settings.audit_retention_days)
-            if removed:
-                logger.info("retention: purged %d audit rows", removed)
+            await cron.run_audit_retention(state)
         except Exception:
             logger.exception("retention purge failed; will retry next cycle")
         await asyncio.sleep(86_400)
@@ -143,6 +142,7 @@ for _router in (
     account.router,
     keys.router,
     billing.router,
+    cron.router,
     parse.router,
     redact.router,
     inspect.router,

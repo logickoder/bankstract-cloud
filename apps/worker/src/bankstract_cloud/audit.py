@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
 from .clock import utcnow_iso
+from .db import DBConnection
 
 # error_class of a request sampled or refused over a free cap (routes/admission.py audits it with
 # success=False). Display queries skip it: it is not a failed parse.
@@ -68,7 +68,7 @@ class AuditEntry:
 
 
 class AuditLog:
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: DBConnection) -> None:
         self._conn = conn
 
     def record(self, entry: AuditEntry) -> None:
@@ -88,7 +88,6 @@ class AuditLog:
                 entry.endpoint,
             ),
         )
-        self._conn.commit()
 
     def purge_older_than(self, days: int) -> int:
         """Delete audit rows older than `days` (storage limitation, NDPR). Returns rows removed.

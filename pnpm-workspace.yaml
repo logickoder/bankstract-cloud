@@ -41,6 +41,9 @@ overrides:
   # GHSA-395f-4hp3-45gv: shell-quote <=1.8.4 quadratic-complexity DoS in parse().
   # GHSA-pqg4-j6r4-53mv (critical): shell-quote >=1.8.4 <1.11.0, fixed at 1.11.0.
   shell-quote: ">=1.11.0 <2"
+  # GHSA-6jpm-p5cq-9q44: terser <5.51.3 leaks input sourcemap sourcesContent. Build-time only,
+  # via @sentry/nextjs bundler plugins (webpack minimizer, vite).
+  terser: ">=5.51.3 <6"
   # GHSA-68fv-2mgg-jv7q: source-map-js <1.2.2, fixed at 1.2.2. Build-time (postcss).
   source-map-js: ">=1.2.2 <2"
   # GHSA-g2v6-rqmx-r4w6: @vue/server-renderer <3.5.42. Reaches us through the docs app only

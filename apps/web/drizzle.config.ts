@@ -4,8 +4,8 @@
 import { defineConfig } from 'drizzle-kit'
 
 export default defineConfig({
-  dialect: 'turso',
+  dialect: 'postgresql',
   schema: './src/lib/db/schema.ts',
   out: './drizzle',
-  dbCredentials: { url: `file:${process.env.AUTH_DB_PATH ?? './data/auth.db'}` },
+  dbCredentials: { url: process.env.AUTH_DATABASE_URL ?? '' },
 })

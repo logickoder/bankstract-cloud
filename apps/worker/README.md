@@ -79,7 +79,7 @@ src/bankstract_cloud/
   usage.py         overage metering (per-owner, against tier cap)
   tiers.py         paid-tier caps + overage rates (PRD pricing)
   turnstile.py     Cloudflare Turnstile verification (anonymous tier)
-  db.py            SQLite connection + Alembic migration runner
+  db.py            Postgres pool + Alembic migration runner
   migrations/      Alembic migrations (no ORM; hand-written)
   config.py        env-driven settings
 tests/             pytest: synthetic PDFs only, no real statements

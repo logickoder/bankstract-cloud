@@ -84,12 +84,12 @@ async def redact(
         async with state.jobs.semaphore:
             redacted = await asyncio.to_thread(redact_pdf, data, bank=bank, limits=state.isolation)
     except (UnsupportedStatementError, EngineError) as exc:
-        return fail_response(state, ctx, pdf.filename, byte_count, exc, _ENDPOINT)
+        return await fail_response(state, ctx, pdf.filename, byte_count, exc, _ENDPOINT)
     finally:
         # The tuple also holds the bytes, so drop both references (Directive 1).
         del data, admitted
 
-    audit_request(state, ctx, pdf.filename, byte_count, redacted.bank, True, None, _ENDPOINT)
+    await audit_request(state, ctx, pdf.filename, byte_count, redacted.bank, True, None, _ENDPOINT)
     # Bytes stream straight out: no disk, no payload log.
     headers: dict[str, Any] = {
         _REDACTIONS_HEADER: str(redacted.redactions),

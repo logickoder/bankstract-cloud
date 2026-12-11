@@ -3,15 +3,16 @@
 
 from __future__ import annotations
 
-import sqlite3
 import time
+
+from .db import DBConnection
 
 # Fixed-window counter. Anonymous demo surface = 50 parses/month per IP (PRD).
 # Keyed by an opaque bucket (e.g. "demo:<ip>"); no PDF or identity payload stored.
 
 
 class RateLimiter:
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: DBConnection) -> None:
         self._conn = conn
 
     @staticmethod
@@ -47,5 +48,4 @@ class RateLimiter:
             "DELETE FROM rate_limit WHERE window_start < ?",
             (window_start - window_seconds,),
         )
-        self._conn.commit()
         return True

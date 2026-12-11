@@ -27,21 +27,26 @@ def test_init_sentry_noop_without_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls == []
 
 
-def test_init_sentry_locks_privacy_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
-
-    def fake_init(**kwargs: object) -> None:
-        captured.update(kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", fake_init)
+def test_init_sentry_locks_privacy_settings() -> None:
+    # The REAL sentry_sdk.init, not a fake: a major bump renamed the privacy options and a mocked
+    # init kept passing while the real one raised at boot. init opens no connection; nothing sends.
     init_sentry(Settings(sentry_dsn="https://k@o0.ingest.sentry.io/1", env="production"))
-
-    # Directive 1: these four are the privacy invariant. If any flips, PDF bytes / the API key /
-    # the upload body can reach Sentry. This test exists to fail when that happens.
-    assert captured["include_local_variables"] is False
-    assert captured["send_default_pii"] is False
-    assert captured["max_request_body_size"] == "never"
-    assert captured["traces_sample_rate"] == 0.0
+    try:
+        options = sentry_sdk.get_client().options
+        collection = options["data_collection"]
+        # Directive 1: the privacy invariant. If any flips, PDF bytes (frame locals, the upload
+        # body), the API key (headers) or user data can reach Sentry.
+        assert collection["stack_frame_variables"] is False
+        assert collection["user_info"] is False
+        assert collection["http_bodies"] == []
+        assert collection["http_headers"]["request"]["mode"] == "off"
+        assert collection["cookies"]["mode"] == "off"
+        assert collection["url_query_params"]["mode"] == "off"
+        assert collection["database_query_data"] is False
+        assert options["max_request_body_size"] == "never"
+        assert options["traces_sample_rate"] == 0.0
+    finally:
+        sentry_sdk.init(dsn=None)
 
 
 def test_scrub_event_strips_body_and_secrets() -> None:

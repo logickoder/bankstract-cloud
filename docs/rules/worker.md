@@ -59,4 +59,6 @@ Never vendor or fork engine source. Parsers live in the engine repo (github.com/
 
 ## Storage
 
-SQLite (`audit.sqlite`), raw `sqlite3`, no ORM. Schema changes are hand-written Alembic migrations in `migrations/` (see its README). They run at boot.
+Postgres (`DATABASE_URL`, Neon in prod), raw psycopg behind `db.DBConnection`, no ORM. Repositories write `?` placeholders. The pool runs autocommit; a multi-statement write that must be atomic uses `with conn:`. Every DB call from async code goes through `asyncio.to_thread` or a sync `def` route, never straight on the event loop. Schema changes are hand-written Alembic migrations in `migrations/` (see its README). They run at boot. Tests need `TEST_DATABASE_URL` (a throwaway DB the suite wipes).
+
+On a scale-to-zero host set `IN_PROCESS_SCHEDULERS=false` and have an external scheduler call `POST /v1/admin/cron/overage-billing` and `POST /v1/admin/cron/audit-retention` (admin token, idempotent) daily.

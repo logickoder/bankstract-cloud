@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import sqlite3
 import uuid
 from datetime import UTC, datetime
 
@@ -35,18 +34,14 @@ def _setup_owner(state: AppState, owner: str, customer: str) -> str:
 
 def _seed_parses(state: AppState, api_key_id: str, *, n: int, timestamp: str) -> None:
     # Backdate audit rows directly: audit.record() always stamps now(), so a closed-cycle
-    # fixture needs a raw insert. Separate connection; WAL makes the commit visible.
-    conn = sqlite3.connect(state.settings.audit_db_path)
-    try:
+    # fixture needs a raw insert.
+    with state.conn:
         for _ in range(n):
-            conn.execute(
+            state.conn.execute(
                 "INSERT INTO audit_log (id, timestamp, api_key_id, filename, byte_count, "
                 "parser_detected, success, error_class) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (uuid.uuid4().hex, timestamp, api_key_id, "s.pdf", 10, "fbn", 1, None),
             )
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _run(harness: Harness) -> list[OverageBillingResult]:

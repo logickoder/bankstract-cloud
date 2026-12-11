@@ -13,7 +13,7 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4, shadcn/ui + M
 
 ## Auth, bot checks, billing UI
 
-- Better Auth, dashboard route group only. Self-hosted: users and sessions in the app's own SQLite (Drizzle + libSQL, `apps/web/data/auth.db`, gitignored). Google/GitHub OAuth plus email magic-link via Resend. No passwords. The demo is anonymous.
+- Better Auth, dashboard route group only. Self-hosted: users and sessions in the app's own Postgres database (Drizzle + `pg`, `AUTH_DATABASE_URL`, apart from the worker's). Google/GitHub OAuth plus email magic-link via Resend. No passwords. The demo is anonymous.
 - Cloudflare Turnstile gates the demo upload (`packages/demo`). The worker verifies the token.
 - Paystack UI is dashboard-only and proxies through the worker. See [billing](billing.md).
 

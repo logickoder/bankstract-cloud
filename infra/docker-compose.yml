@@ -2,17 +2,37 @@
 # Copyright (C) 2026 Jeffery Orazulike
 #
 # Self-host bundle. Verifies the AGPL self-host claim. One command runs the whole
-# stack: FastAPI worker + Next.js demo behind a Caddy reverse proxy.
+# stack: Postgres + FastAPI worker + Next.js demo behind a Caddy reverse proxy.
 #   cp .env.example .env && docker compose up --build
 
 services:
+  # Metadata only: API keys, audit rows, rate-limit counters, billing state. Never PDF bytes.
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bankstract
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bankstract}
+      POSTGRES_DB: bankstract
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    # Published on localhost only, so local dev and the worker test suite can reach it.
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankstract -d bankstract"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   worker:
     build:
       context: ../apps/worker
     environment:
       # Settings.env reads the bare ENV var (no prefix); anything else is ignored.
       ENV: production
-      AUDIT_DB_PATH: /data/audit.sqlite
+      DATABASE_URL: postgresql://bankstract:${POSTGRES_PASSWORD:-bankstract}@db:5432/bankstract
       # Optional Sentry error reporting (server-side, privacy-scrubbed). Empty = disabled.
       SENTRY_DSN: ${SENTRY_DSN:-}
       # Must match the demo's DEMO_API_KEY so the anonymous demo tier authenticates.
@@ -28,8 +48,9 @@ services:
       PAYSTACK_PLAN_GROWTH: ${PAYSTACK_PLAN_GROWTH:-}
       PAYSTACK_PLAN_SCALE: ${PAYSTACK_PLAN_SCALE:-}
       ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost}
-    volumes:
-      - audit:/data
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   demo:
@@ -64,6 +85,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  audit:
+  pgdata:
   caddy_data:
   caddy_config:

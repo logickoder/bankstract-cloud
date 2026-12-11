@@ -2,20 +2,19 @@
 // Copyright (C) 2026 Jeffery Orazulike
 
 import { betterAuth } from 'better-auth'
-import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { nextCookies } from 'better-auth/next-js'
 import { magicLink } from 'better-auth/plugins'
 
-import { db } from './db'
+import { authDatabase } from './db'
 import { magicLinkEmail } from './email/magic-link'
 import { sendEmail } from './email/send'
 import { workerFetch } from './worker'
 
-// Better Auth, self-hosted: users + sessions in our own libSQL DB (lib/db). Sign-in is
-// Google/GitHub OAuth + email magic-link (Resend). No password, no MFA (deferred).
+// Better Auth, self-hosted: users + sessions in Postgres (DATABASE_URL) or local libSQL (lib/db).
+// Sign-in is Google/GitHub OAuth + email magic-link (Resend). No password, no MFA (deferred).
 // Accounts auto-provision on first sign-in.
 export const auth = betterAuth({
-  database: drizzleAdapter(db, { provider: 'sqlite' }),
+  database: authDatabase,
   emailAndPassword: { enabled: false },
   // BETTER_AUTH_URL is the canonical origin (prod: https://bankstract.logickoder.dev).
   // In dev the Next port varies; list localhost variants so the origin check passes.

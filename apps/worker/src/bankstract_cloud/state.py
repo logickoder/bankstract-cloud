@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import sqlite3
 from dataclasses import dataclass
 
 from fastapi import Depends, Header, HTTPException, Request
@@ -13,6 +12,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from .audit import AuditLog
 from .auth import AuthContext, KeyStore
 from .config import Settings
+from .db import DBConnection
 from .engine import IsolationLimits
 from .jobs import JobStore
 from .overage_ledger import CycleTierStore, OverageLedger
@@ -34,8 +34,8 @@ class AppState:
     jobs: JobStore
     # Every engine call runs in a killable child under these limits (built once from Settings).
     isolation: IsolationLimits
-    # The shared SQLite connection, exposed for cross-table operations (e.g. owner erasure).
-    conn: sqlite3.Connection
+    # The shared DB connection, exposed for cross-table operations (e.g. owner erasure).
+    conn: DBConnection
 
 
 def get_state(request: Request) -> AppState:

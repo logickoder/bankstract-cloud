@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from .config import Settings
 
 # Directive 1 is the whole point of this module. Sentry's defaults would exfiltrate exactly the
-# things we promise never to store: PDF bytes live in stack-frame locals (include_local_variables),
+# things we promise never to store: PDF bytes live in stack-frame locals (stack_frame_variables),
 # the multipart upload body, the Authorization header (the API key), and the client IP. Every
 # setting below exists to slam those shut. Touch them only if you understand which leak you reopen.
 
@@ -31,18 +31,22 @@ def init_sentry(settings: Settings) -> None:
         dsn=settings.sentry_dsn,
         environment=settings.env,
         release=__version__,
-        # PDF bytes and parsed transactions sit in frame locals on the parse path. Never ship them.
-        include_local_variables=False,
-        # No cookies, no Authorization header, no client IP.
-        send_default_pii=False,
-        # The request body IS the PDF. Never capture it.
+        # Sentry 3 data_collection. Every collector is off: PDF bytes and parsed transactions sit
+        # in frame locals on the parse path, the request body IS the PDF, the Authorization header
+        # is the API key, and user info / query params / SQL params can carry owner data.
+        data_collection={
+            "stack_frame_variables": False,
+            "user_info": False,
+            "http_bodies": [],
+            "http_headers": {"request": {"mode": "off"}},
+            "cookies": {"mode": "off"},
+            "url_query_params": {"mode": "off"},
+            "database_query_data": False,
+        },
         max_request_body_size="never",
         # Errors only. No transaction/perf payloads that could carry URLs or timing on user data.
         traces_sample_rate=0.0,
-        integrations=[
-            StarletteIntegration(transaction_style="endpoint"),
-            FastApiIntegration(transaction_style="endpoint"),
-        ],
+        integrations=[StarletteIntegration(), FastApiIntegration()],
         before_send=scrub_event,
     )
 

@@ -90,7 +90,7 @@ async def parse(
         return _removed_redact()
     admitted = await admit_upload(request, pdf, ctx, state, turnstile_token)
     if isinstance(admitted, ServeSample):
-        return _canned_response(fmt, state, ctx, pdf.filename)
+        return await _canned_response(fmt, state, ctx, pdf.filename)
     if isinstance(admitted, JSONResponse):
         return admitted
     data, byte_count = admitted
@@ -106,12 +106,12 @@ async def parse(
                 parse_statement, data, fmt=fmt, bank=bank, limits=state.isolation
             )
     except (UnsupportedStatementError, EngineError) as exc:
-        return fail_response(state, ctx, pdf.filename, byte_count, exc)
+        return await fail_response(state, ctx, pdf.filename, byte_count, exc)
     finally:
         # The tuple also holds the bytes, so drop both references (Directive 1).
         del data, admitted
 
-    _record_success(state, ctx, pdf.filename, byte_count, outcome.parser_detected)
+    await _record_success(state, ctx, pdf.filename, byte_count, outcome.parser_detected)
     if fmt == "csv":
         return _csv_response(watermark_csv(outcome.data, tier=wm_tier))
     if wm_tier == DEMO_TIER:
@@ -170,7 +170,7 @@ async def submit_job(
         job.result_kind = fmt
         job.state = "done"
         job.terminal_at = time.monotonic()
-        audit_free_cap(state, ctx, pdf.filename)
+        await audit_free_cap(state, ctx, pdf.filename)
         return JobAccepted(
             job_id=job.id,
             stream_url=f"/v1/parse/jobs/{job.id}/stream",
@@ -297,19 +297,25 @@ async def _run_job(
             job.result_kind = fmt
     except UnsupportedStatementError as exc:
         _fail_job(job, exc.error_class, str(exc), exc.format_version, exc.marker_coverage)
-        audit_request(state, ctx, job.filename, job.byte_count, exc.bank, False, exc.error_class)
+        await audit_request(
+            state, ctx, job.filename, job.byte_count, exc.bank, False, exc.error_class
+        )
     except EngineError as exc:
         _fail_job(job, exc.error_class, str(exc), exc.format_version, None)
-        audit_request(state, ctx, job.filename, job.byte_count, exc.bank, False, exc.error_class)
+        await audit_request(
+            state, ctx, job.filename, job.byte_count, exc.bank, False, exc.error_class
+        )
     except Exception as exc:  # never leave a job stuck "running"
         _fail_job(job, type(exc).__name__, str(exc), None, None)
-        audit_request(state, ctx, job.filename, job.byte_count, None, False, type(exc).__name__)
+        await audit_request(
+            state, ctx, job.filename, job.byte_count, None, False, type(exc).__name__
+        )
     else:
-        # Done first: the caller already has a result, and a failed audit write (locked SQLite,
-        # full disk) must not turn it into a failed job. The success goes uncounted, so say so.
+        # Done first: the caller already has a result, and a failed audit write (DB unreachable,
+        # pool exhausted) must not turn it into a failed job. The success goes uncounted, so say so.
         job.state = "done"
         try:
-            _record_success(state, ctx, job.filename, job.byte_count, parsed.parser_detected)
+            await _record_success(state, ctx, job.filename, job.byte_count, parsed.parser_detected)
         except Exception as exc:
             logger.error("success audit failed for job %s: %s", job.id, type(exc).__name__)
     finally:
@@ -458,13 +464,13 @@ def _removed_redact() -> Response:
     )
 
 
-def _canned_response(
+async def _canned_response(
     fmt: ResultFormat,
     state: AppState,
     ctx: AuthContext,
     filename: str | None,
 ) -> Response:
-    audit_free_cap(state, ctx, filename)
+    await audit_free_cap(state, ctx, filename)
     if fmt == "csv":
         response = _csv_response(sample_csv())
     else:
@@ -473,7 +479,7 @@ def _canned_response(
     return response
 
 
-def _record_success(
+async def _record_success(
     state: AppState,
     ctx: AuthContext,
     filename: str | None,
@@ -482,7 +488,7 @@ def _record_success(
 ) -> None:
     # Subscription model: a successful parse is audited (and counts toward the cap via the
     # audit success count). No per-parse charge; overage is metered + invoiced separately.
-    audit_request(state, ctx, filename, byte_count, parser_detected, True, None)
+    await audit_request(state, ctx, filename, byte_count, parser_detected, True, None)
 
 
 def _csv_response(content: bytes) -> Response:

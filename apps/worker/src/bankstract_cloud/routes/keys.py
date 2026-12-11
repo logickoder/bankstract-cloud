@@ -28,7 +28,7 @@ router = APIRouter(tags=["Keys"])
     summary="Issue an API key",
     description="Admin-only. Returns the raw key exactly once; only its argon2 hash is stored.",
 )
-async def create_key(
+def create_key(
     body: KeyCreateRequest,
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
@@ -55,7 +55,7 @@ async def create_key(
     description="Admin-only. Revokes any existing active test key for the owner and issues a fresh "
     "one (exactly one active test key per owner). Returns the raw key exactly once.",
 )
-async def roll_test_key(
+def roll_test_key(
     body: TestKeyRequest,
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
@@ -78,7 +78,7 @@ async def roll_test_key(
     description="Admin-only. Lists key metadata (never the raw key) for an owner, including "
     "revoked keys for the audit trail.",
 )
-async def list_keys(
+def list_keys(
     owner: str | None = Query(default=None),
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),
@@ -108,7 +108,7 @@ async def list_keys(
     description="Admin-only. Marks the key revoked (never deletes it, for the audit trail). "
     "A revoked key stops parsing immediately.",
 )
-async def revoke_key(
+def revoke_key(
     key_id: str,
     _: None = Depends(require_admin),
     state: AppState = Depends(get_state),

@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Jeffery Orazulike
+#
+# Continuous deploy for apps/worker to Google Cloud Run (project: bankstract-cloud).
+# Region MUST stay in a Cloud Run Tier 1 region (europe-west1) to remain eligible for the
+# Always Free tier (2M req/mo, 180k vCPU-sec, 360k GiB-sec).
+#
+# Owner sets these repo secrets (Settings -> Secrets and variables -> Actions) for keyless
+# Workload Identity Federation (no long-lived JSON SA keys):
+#   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<num>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+#   GCP_SERVICE_ACCOUNT             <sa-name>@bankstract-cloud.iam.gserviceaccount.com
+#                                   (roles/run.developer, repo-scoped artifactregistry.writer,
+#                                    and iam.serviceAccountUser on the dedicated worker runtime SA)
+# Runtime secrets (DATABASE_URL, ADMIN_API_TOKEN, DEMO_API_KEY, TURNSTILE_SECRET_KEY,
+# RATE_LIMIT_IP_SALT, PAYSTACK_*, ALLOWED_ORIGINS, SENTRY_DSN) are set once on the
+# Cloud Run service itself; --update-env-vars below preserves them across deploys.
+name: Deploy worker (Cloud Run)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/worker/**
+      - .github/workflows/cloud-run-deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cloud-run-worker-deploy
+  cancel-in-progress: false
+
+env:
+  GCP_PROJECT: bankstract-cloud
+  GCP_REGION: europe-west1
+  AR_REPO: bankstract
+  SERVICE_NAME: bankstract-worker
+
+jobs:
+  deploy:
+    name: build + deploy worker to Cloud Run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+
+      - name: Configure Artifact Registry auth
+        run: gcloud auth configure-docker "${{ env.GCP_REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build and push worker image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: apps/worker
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:latest
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "${{ env.SERVICE_NAME }}" \
+            --project "${{ env.GCP_PROJECT }}" \
+            --region "${{ env.GCP_REGION }}" \
+            --image "${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}" \
+            --platform managed \
+            --service-account "${{ env.SERVICE_NAME }}@${{ env.GCP_PROJECT }}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --min-instances 0 \
+            --max-instances 1 \
+            --concurrency 80 \
+            --cpu 1 \
+            --memory 2Gi \
+            --no-cpu-throttling \
+            --update-env-vars "ENV=production,IN_PROCESS_SCHEDULERS=false,PARSE_MAX_CONCURRENT=1,ISOLATE_MEMORY_MB=1024"

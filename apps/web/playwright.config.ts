@@ -25,7 +25,10 @@ export default defineConfig({
       env: {
         BETTER_AUTH_SECRET: 'test-secret-do-not-use-in-prod-0000000000',
         BETTER_AUTH_URL: 'http://localhost:3002',
-        AUTH_DB_PATH: './data/auth-e2e.db',
+        // A throwaway DB: drizzle-kit push --force rewrites it. The infra/ compose `db` creates it.
+        AUTH_DATABASE_URL:
+          process.env.E2E_AUTH_DATABASE_URL ??
+          'postgresql://bankstract:bankstract@localhost:5432/bankstract_e2e',
         MAGIC_LINK_LOG_FILE: './data/magic-e2e.log',
         // Force the magic link to the log file, never email. A dev's .env.local RESEND_API_KEY
         // would otherwise make the dev server send real emails and the sign-in helper find nothing.
