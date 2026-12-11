@@ -1,13 +1,13 @@
 # Infra
 
-## Prod (`infra-prod/`)
+## Prod (managed services)
 
-- One Hetzner Arm box, 4GB RAM, plain `docker compose`: worker + the single `web` runtime + an internal Caddy + a nightly backup.
-- A shared proxy on the box owns 80/443 and TLS. The stack's Caddy is the internal path router: `/v1/*`, `/healthz`, `/readyz` → worker; `/docs/*` → the Cloudflare Pages project; everything else → web. See `infra-prod/README.md`.
-- Postgres, one database per app: the worker's (`DATABASE_URL`) and web's Better Auth (`AUTH_DATABASE_URL`). Neon in prod. No SQLite anywhere.
-- Backups go nightly to Cloudflare R2.
-- Domain: `bankstract.logickoder.dev`.
-- Fixed cost is locked indie-cheap (about ₦5-6k/mo). Don't add a paid service without the owner.
+- Web: Vercel (`apps/web`, the single Next runtime). Its rewrites in `next.config.ts` route `/v1/*`, `/healthz`, `/readyz` → the worker (`WORKER_URL`) and `/docs/*` → the Cloudflare Pages project (`DOCS_UPSTREAM`).
+- Worker: Google Cloud Run, project `bankstract-cloud`, `europe-west1`. One instance max (the job store is in memory), `IN_PROCESS_SCHEDULERS=false`; Cloud Scheduler calls the admin cron routes. Setup scripts in `infra-gcp/`.
+- Postgres, one database per app: the worker's (`DATABASE_URL`) and web's Better Auth (`AUTH_DATABASE_URL`). Neon in prod. No SQLite anywhere. Backups are Neon point-in-time restore.
+- Docs: Cloudflare Pages.
+- Domain: `bankstract.logickoder.dev` (CNAME to Vercel, Cloudflare DNS, not proxied).
+- Fixed cost stays indie-cheap. Don't add a paid service without the owner.
 
 ## Deploy
 

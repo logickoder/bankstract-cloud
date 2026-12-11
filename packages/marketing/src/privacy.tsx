@@ -67,8 +67,8 @@ const GLANCE: readonly { tint: 'green' | 'lilac' | 'yellow'; figure: string; lab
 const SUBPROCESSORS: readonly { name: string; purpose: string; data: string; region: string }[] = [
   {
     name: 'Cloudflare',
-    purpose: 'Bot check (Turnstile), TLS, docs hosting, cookieless analytics, encrypted backups',
-    data: 'Demo visitor IP, request traffic, backup copies of our databases',
+    purpose: 'Bot check (Turnstile), DNS, docs hosting, cookieless analytics',
+    data: 'Demo visitor IP, docs traffic',
     region: 'US / global',
   },
   {
@@ -96,8 +96,20 @@ const SUBPROCESSORS: readonly { name: string; purpose: string; data: string; reg
     region: 'US',
   },
   {
-    name: 'Hetzner',
-    purpose: 'Hosting and encrypted backups',
+    name: 'Vercel',
+    purpose: 'Website and API proxy hosting',
+    data: 'Request traffic, including uploads in transit (never stored)',
+    region: 'Germany (EU)',
+  },
+  {
+    name: 'Google Cloud',
+    purpose: 'API hosting (statement processing, in memory)',
+    data: 'Request traffic, including uploads in transit (never stored)',
+    region: 'Belgium (EU)',
+  },
+  {
+    name: 'Neon',
+    purpose: 'Database hosting and backups',
     data: 'The databases described above',
     region: 'Germany (EU)',
   },
@@ -269,7 +281,8 @@ export function PrivacyPage() {
 
           <Policy title="Where your data lives">
             <p>
-              Your data is hosted in Germany, in the EU, on Hetzner. Some subprocessors sit outside
+              Your data is hosted in the EU: databases on Neon in Germany, the API on Google Cloud in
+              Belgium, the website on Vercel in Germany. Some subprocessors sit outside
               Nigeria and the EU. We only use services that commit to protecting the data they
               handle. Nigerian law, the NDPR and the Data Protection Act 2023, governs how we treat
               your personal data.

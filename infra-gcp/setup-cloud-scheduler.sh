@@ -9,7 +9,7 @@
 # Usage:
 #   WORKER_URL="https://bankstract-worker-xxxx.a.run.app" \
 #   ADMIN_API_TOKEN="..." \
-#   ./infra-prod/setup-cloud-scheduler.sh
+#   ./infra-gcp/setup-cloud-scheduler.sh
 set -euo pipefail
 
 PROJECT="${GCP_PROJECT:-bankstract-cloud}"

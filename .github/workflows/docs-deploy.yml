@@ -2,15 +2,15 @@
 # Copyright (C) 2026 Jeffery Orazulike
 #
 # Deploys apps/docs (a static export) to Cloudflare Pages. The product surfaces docs at /docs:
-# Caddy proxies /docs/* to the Pages host (DOCS_UPSTREAM). next.config sets basePath '/docs', so
+# the web app rewrites /docs/* to the Pages host (DOCS_UPSTREAM, next.config.ts). next.config sets basePath '/docs', so
 # the exported HTML references /docs/_next/* and the static search index lives at /docs/api/search,
 # but Next still writes the files at the top of out/. So we stage out/ UNDER dist/docs/ and deploy
 # dist/ - then the Pages host serves /docs/index.html, /docs/_next/*, /docs/api/search and the
 # asset + search urls resolve.
 #
 # Owner sets two repo secrets: CLOUDFLARE_API_TOKEN (a token with Pages:Edit) and
-# CLOUDFLARE_ACCOUNT_ID. First run auto-creates the `bankstract-docs` project; set DOCS_UPSTREAM in
-# infra-prod/.env to the resulting bankstract-docs.pages.dev host.
+# CLOUDFLARE_ACCOUNT_ID. First run auto-creates the `bankstract-docs` project; set DOCS_UPSTREAM on
+# Vercel to the resulting bankstract-docs.pages.dev host.
 name: Docs deploy
 
 on:

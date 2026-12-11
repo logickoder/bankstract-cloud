@@ -82,7 +82,7 @@ The single load-bearing trust claim is: **we process in memory, we never write y
 - No PDF writes to disk
 - No logging of PDF contents, transaction details, account holders, balances
 - Audit log = metadata only: filename, byte count, parser detected, success/fail timestamp, API key ID (or anonymous)
-- User records (dashboard accounts + sessions) live in our own database on Hetzner EU infra (Better Auth, self-hosted), not an external auth provider. No login-path subprocessor.
+- User records (dashboard accounts + sessions) live in our own database on Neon (Frankfurt, EU) (Better Auth, self-hosted), not an external auth provider. No login-path subprocessor.
 - No persistence of `ParseResult.transactions` or `metadata`
 - Worker source open under AGPL-3.0. Anyone can audit the claim
 
@@ -101,7 +101,7 @@ Honest copy:
 | Auth (B2B/app) | Better Auth (self-hosted; users + sessions in our own Postgres, not an external auth provider) |
 | Auth (consumer demo) | Anonymous + Cloudflare Turnstile + per-IP rate limit |
 | Worker | FastAPI + uvicorn, imports `bankstract` directly |
-| Hosting | One Hetzner Arm box (4GB) running worker + a single `web` Next runtime + Caddy via `docker compose` (`infra-prod/`). Caddy terminates TLS (Namecheap DNS straight at the box). Docs off-box on Cloudflare Pages at `/docs`. |
+| Hosting | `web` (single Next runtime) on Vercel (`fra1`); worker on Google Cloud Run (`europe-west1`, one instance); Postgres on Neon (`aws-eu-central-1`). Docs on Cloudflare Pages, rewritten to `/docs` by web. |
 | Domain | `bankstract.logickoder.dev` (subdomain, free, inherits SSL from owned `logickoder.dev`). Pivot to standalone TLD when first B2B contract revenue justifies. |
 | Payments | Paystack (NGN subscriptions, see § Pricing). Worker holds the secret; `apps/web` proxies checkout |
 | Audit log | Postgres (Neon), point-in-time restore |
@@ -110,16 +110,16 @@ Honest copy:
 | Uptime monitoring | UptimeRobot free tier |
 | Monorepo tooling | pnpm workspaces + Turborepo |
 
-Total fixed cost: **~₦5–6k/mo (~$4–5/mo)**. Domain: ₦0 (subdomain on owned `logickoder.dev`). Backup: Cloudflare R2 free tier (10 GB egress + storage). Indie-shippable.
+Total fixed cost: TODO (free tiers on Vercel, Cloud Run and Neon; confirm against the first invoices). Domain: ₦0 (subdomain on owned `logickoder.dev`). Backup: Neon point-in-time restore.
 
 ## Architecture
 
 ```
                                     ┌──────────────────┐
                                     │  web (Next 16)   │
-   Browser ── HTTPS ── proxy ───────┤  marketing /     │
-   (Namecheap A -> box;             │  demo /demo      │
-    caddy-docker-proxy TLS;         │  dashboard       │
+   Browser ── HTTPS ── Vercel ──────┤  marketing /     │
+   (CNAME -> Vercel, fra1;          │  demo /demo      │
+    rewrites /v1 -> Cloud Run;      │  dashboard       │
     docs at /docs -> CF Pages)      │  /sign-in /api/* │
                                     └────────┬─────────┘
                                              │
@@ -129,7 +129,7 @@ Total fixed cost: **~₦5–6k/mo (~$4–5/mo)**. Domain: ₦0 (subdomain on own
                                              ▼
                                     ┌──────────────────┐
                                     │  FastAPI worker  │
-                                    │  (same box)      │
+                                    │  (Cloud Run)     │
                                     │  imports         │
                                     │  bankstract lib  │
                                     └────────┬─────────┘
@@ -187,7 +187,7 @@ bankstract-cloud/
 │   ├── docker-compose.yml        public self-host bundle: verifiable AGPL self-host claim
 │   ├── Caddyfile                 reverse proxy
 │   └── README.md                 self-host walkthrough
-└── infra-prod/                   owner's prod stack (worker + web behind an internal Caddy + a shared proxy)
+└── infra-gcp/                    Cloud Run deploy (WIF) + Cloud Scheduler setup scripts
 ```
 
 ## API surface
@@ -344,7 +344,7 @@ If a customer wants a "cloud-aware" CLI (uploads to hosted API), the SDK approac
 | Risk | Mitigation |
 |------|-----------|
 | Bank format drift breaks paying customers | Engine release SLA: 48h fix on format drift. Discord channel for paid users to report. Format version logged in audit, surfaced in API error responses. |
-| Single-box hosting outage (Hetzner) | Daily backup to Hetzner Storage Box. Status page transparent on incidents. Multi-region = v1.5+. |
+| Managed-service outage (Vercel, Cloud Run, Neon) | Neon point-in-time restore. Status page transparent on incidents. Multi-region = v1.5+. |
 | AGPL deters B2B procurement | Clarify in docs: AGPL applies to the hosted app, NOT to API consumers (HTTP boundary). Legal sub-page if friction surfaces. |
 | Competitor fork-and-host | AGPL forces fork-host to open-source changes. BSL pivot reserved as escape hatch. |
 | Overage edge cases (partial parses, billing for parse errors) | Bill on success only. Parse errors return an error response and never count toward the cap or overage. Document policy publicly. |
@@ -355,7 +355,7 @@ If a customer wants a "cloud-aware" CLI (uploads to hosted API), the SDK approac
 
 ### v1.0 (target: Q3 2026)
 
-- [ ] Pre-decisions resolved: domain + Hetzner provisioned (shared caddy-docker-proxy) + Cloudflare zone + AGPL repo init
+- [ ] Pre-decisions resolved: domain + hosting provisioned + Cloudflare zone + AGPL repo init
 - [ ] Marketing landing (B2B hero w/ curl snippet, OSS callout, free-demo CTA, dual-CTA outro)
 - [ ] FastAPI worker + `/v1/parse` endpoint w/ API key bearer auth + rate limit
 - [ ] Paystack usage billing + self-serve API key issuance + dashboard (Better Auth, usage charts)

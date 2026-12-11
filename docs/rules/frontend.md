@@ -4,10 +4,10 @@ Next.js 16 (App Router), React 19, TypeScript strict, Tailwind v4, shadcn/ui + M
 
 ## One runtime, separate surfaces
 
-- `apps/web` is the prod runtime: marketing `/`, demo `/demo`, dashboard `/dashboard` + `/sign-in` + `/api/*`, as route groups (`(marketing)`, `(demo)`, `(app)`) with no URL prefix. One Next process keeps RAM near 300MB on the 4GB box instead of 3x.
+- `apps/web` is the prod runtime: marketing `/`, demo `/demo`, dashboard `/dashboard` + `/sign-in` + `/api/*`, as route groups (`(marketing)`, `(demo)`, `(app)`) with no URL prefix. One Next deploy serves every surface.
 - Surface code lives in packages: `packages/marketing`, `packages/demo`. `apps/marketing` and `apps/demo` are thin shells re-exporting them, so any surface extracts back to a standalone app.
 - `apps/demo` is the second deploy target (the public `infra/` bundle). `apps/marketing` stays extractable but is off the prod path.
-- `apps/docs` is its own app: Fumadocs is app-root-bound (`createMDX` reads `source.config.ts` from the app root), so it cannot be a package. It deploys to Cloudflare Pages behind same-domain `/docs` (Next basePath + Caddy proxy).
+- `apps/docs` is its own app: Fumadocs is app-root-bound (`createMDX` reads `source.config.ts` from the app root), so it cannot be a package. It deploys to Cloudflare Pages behind same-domain `/docs` (Next basePath + a web rewrite).
 - Shared: `packages/ui` (shadcn), `packages/seo` (metadata, robots, OG), `packages/statement-table` (the parsed-statement table), `packages/format` (money and date display), `packages/types` (wire types).
 - Keep surfaces decoupled. Touching one to "fix" another is forbidden. See [workflow](workflow.md).
 

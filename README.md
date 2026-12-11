@@ -55,7 +55,7 @@ packages/
 infra/
   docker-compose.yml   public self-host bundle (worker + thin demo)
   Caddyfile            reverse proxy
-infra-prod/            owner's prod stack (worker + web behind an internal Caddy + a shared proxy)
+infra-gcp/             Cloud Run deploy (WIF) + Cloud Scheduler setup scripts
 ```
 
 > The Next surfaces run as one `web` runtime (route-group shell over `packages/marketing` + `packages/demo`) to keep RAM low on a small box; the thin `apps/marketing` / `apps/demo` shells stay extractable. `docs` ships separately to Cloudflare Pages at `/docs`.

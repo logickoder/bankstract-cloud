@@ -53,7 +53,7 @@ bankstract-cloud/
 │   ├── ui/ seo/               shadcn components; metadata, robots, OG
 │   └── tsconfig/ eslint-config/
 ├── infra/                     public self-host bundle (worker + thin demo): the AGPL claim
-├── infra-prod/                owner prod stack (worker + web + Caddy + R2 backup)
+├── infra-gcp/                 Cloud Run deploy (WIF) + Cloud Scheduler setup scripts
 └── docs/rules/                agent rules, one topic per file
 ```
 

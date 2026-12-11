@@ -53,7 +53,7 @@ def init_sentry(settings: Settings) -> None:
 
 def scrub_event(event: Event, _hint: Hint) -> Event | None:
     # Belt-and-suspenders over the init flags: strip any request data/headers/cookies that a future
-    # integration might still attach. The body and the API-key header must never leave the box.
+    # integration might still attach. The body and the API-key header must never leave the process.
     request = event.get("request")
     if isinstance(request, dict):
         for field in ("data", "headers", "cookies", "query_string"):

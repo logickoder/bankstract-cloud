@@ -15,7 +15,7 @@ const config = {
   output: 'export',
   // output:'export' can't run the next/image optimizer; serve images as-is.
   images: { unoptimized: true },
-  // Docs deploy to Cloudflare Pages but are surfaced at the product's /docs path: Caddy proxies
+  // Docs deploy to Cloudflare Pages but are surfaced at the product's /docs path: the web app rewrites
   // /docs/* to the Pages project. basePath namespaces every route + asset under /docs (assets ->
   // /docs/_next/*, the static search index -> /docs/api/search), so one proxy matcher covers it
   // without colliding with the web app's own /_next/*. Next prepends basePath to <Link> hrefs, so

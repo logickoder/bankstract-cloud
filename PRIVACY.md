@@ -49,17 +49,19 @@ We share the minimum data needed with these services. Nothing else.
 
 | Service | Purpose | What it receives | Region |
 |---|---|---|---|
-| Cloudflare | Bot check (Turnstile), TLS, docs hosting, cookieless analytics, encrypted backups | Demo visitor IP, request traffic, backup copies of our databases | US / global |
+| Cloudflare | Bot check (Turnstile), DNS, docs hosting, cookieless analytics | Demo visitor IP, docs traffic | US / global |
 | Paystack | Subscription billing | Your email, account id, invoice amounts | Nigeria |
 | Resend | Sign-in emails | Your email, the magic-link URL | US |
 | Sentry | Error tracking, only if we enable it | Error events, scrubbed of request body, headers, and IP | US |
 | Google, GitHub | Sign-in, only if you use them | Standard OAuth: email, name, avatar | US |
-| Hetzner | Hosting and encrypted backups | The databases described above | Germany (EU) |
+| Vercel | Website and API proxy hosting | Request traffic, including uploads in transit (never stored) | Germany (EU) |
+| Google Cloud | API hosting (statement processing, in memory) | Request traffic, including uploads in transit (never stored) | Belgium (EU) |
+| Neon | Database hosting and backups | The databases described above | Germany (EU) |
 | Namecheap | Domain name | DNS records only | US |
 
 ## Where your data lives
 
-Your data is hosted in Germany, in the EU, on Hetzner. Some subprocessors sit outside Nigeria and the EU. We only use services that commit to protecting the data they handle. Nigerian law, the NDPR and the Data Protection Act 2023, governs how we treat your personal data.
+Your data is hosted in the EU: databases on Neon in Germany, the API on Google Cloud in Belgium, the website on Vercel in Germany. Some subprocessors sit outside Nigeria and the EU. We only use services that commit to protecting the data they handle. Nigerian law, the NDPR and the Data Protection Act 2023, governs how we treat your personal data.
 
 ## How long we keep it
 

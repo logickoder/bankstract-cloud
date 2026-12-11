@@ -1,8 +1,8 @@
 ---
-description: "Prod box, proxy + Caddy routing, deploy workflows, self-host bundle"
+description: "Prod services (Vercel, Cloud Run, Neon, Pages), deploy workflows, self-host bundle"
 paths:
   - "infra/**"
-  - "infra-prod/**"
+  - "infra-gcp/**"
   - ".github/**"
 ---
 

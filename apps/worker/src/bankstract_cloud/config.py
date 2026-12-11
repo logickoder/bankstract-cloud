@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # Postgres URL (Neon in prod, the infra/ compose `db` service locally). Required at boot.
     database_url: str = ""
-    # Daily overage billing + audit retention as in-process loops (self-host, always-on boxes).
+    # Daily overage billing + audit retention as in-process loops (self-host, always-on hosts).
     # False on scale-to-zero hosts: an external scheduler calls /v1/admin/cron/* instead.
     in_process_schedulers: bool = True
 
@@ -41,14 +41,14 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 52_428_800
 
     # Async parse jobs (/v1/parse/jobs). max_concurrent gates simultaneous engine threads:
-    # pdfplumber peaks ~150-300MB per large statement, so keep this low on the shared 4GB box
+    # pdfplumber peaks ~150-300MB per large statement, so keep this low on a small instance
     # (web coexists). job_ttl retains a terminal job + its result in RAM for the poll fallback.
     parse_max_concurrent: int = 2
     # Every engine call runs in a killable child process (engine isolate=True): a crafted PDF can
     # cost gigabytes inside one mupdf call and nothing in-process can stop it. The time limit
     # counts from the engine call. The memory limit is per child and Linux only (macOS/Windows get
     # the time limit alone). It is 1024 MB, not the engine's 2048 default: parse_max_concurrent
-    # children x 2048 MB would be the whole 4GB box. Genuine statements peak at 150-300MB.
+    # children x 2048 MB would overrun the instance memory. Genuine statements peak at 150-300MB.
     isolate_timeout_seconds: float = 60.0
     isolate_memory_mb: int = 1024
     job_ttl_seconds: int = 300

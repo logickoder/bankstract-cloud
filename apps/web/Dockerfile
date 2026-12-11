@@ -21,7 +21,7 @@ COPY apps/web ./apps/web
 # Public env baked into the client bundle at build (NEXT_PUBLIC_* are inlined by `next build`,
 # so they MUST be present here, not just at runtime). Empty BETTER_AUTH_URL = window origin
 # (single-origin shell). TURNSTILE_SITE_KEY drives the /demo widget; without it the bundle ships
-# the test key. DOCS_URL is the same-domain /docs path (Caddy proxies it to the off-box Pages
+# the test key. DOCS_URL is the same-domain /docs path (rewritten to the Pages
 # project), so in-app docs links are root-relative.
 ARG NEXT_PUBLIC_BETTER_AUTH_URL=
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA

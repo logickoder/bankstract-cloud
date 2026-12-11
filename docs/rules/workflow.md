@@ -18,7 +18,7 @@ Billing, rate-limit math, API key issuance, parser orchestration: read the code,
 - Split work into logical commits. Each passes the pre-commit hook on its own.
 - Subject imperative, 72 chars or less. Body explains why when it isn't obvious.
 - One concern per PR. Describe the change, the reasoning, and how it was verified.
-- Merging to `main` deploys (infra-prod + docs workflows). Treat a merge as a deploy.
+- Merging to `main` deploys (Vercel for web, cloud-run-deploy for the worker, docs-deploy for docs). Treat a merge as a deploy.
 
 ## Response format
 

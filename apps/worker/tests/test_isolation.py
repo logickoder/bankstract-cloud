@@ -87,8 +87,8 @@ def test_routes_hand_the_engine_the_configured_limits(
     assert seen["memory_mb"] == settings.isolate_memory_mb
 
 
-def test_default_memory_limit_fits_the_box() -> None:
-    # parse_max_concurrent children at the memory limit must leave room on the 4GB box for web.
+def test_default_memory_limit_fits_the_instance() -> None:
+    # parse_max_concurrent children at the memory limit must fit a 2GB Cloud Run instance.
     settings = Settings()
     assert settings.parse_max_concurrent * settings.isolate_memory_mb <= 2048
 

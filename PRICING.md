@@ -62,7 +62,7 @@ Overage is metered per UTC calendar month and invoiced via Paystack at cycle end
 
 ---
 
-## After creating plans: fill infra-prod/.env
+## After creating plans: set these on the Cloud Run worker
 
 ```
 PAYSTACK_SECRET_KEY=sk_live_xxx

@@ -26,4 +26,4 @@ result = bankstract.parse(Path("/tmp/in.pdf"))
 
 ## No broker
 
-The job store is in-process. Celery or any broker would push bytes off the box. See [worker](worker.md).
+The job store is in-process. Celery or any broker would push bytes out of the process. See [worker](worker.md).
