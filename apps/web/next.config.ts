@@ -54,7 +54,8 @@ const config: NextConfig = {
     const docs = origin(process.env.DOCS_UPSTREAM)
     if (docs) {
       rules.push(
-        { source: '/docs', destination: `${docs}/docs` },
+        // Pages 308s /docs to /docs/ and Next strips the slash, so a bare /docs would loop.
+        { source: '/docs', destination: `${docs}/docs/` },
         { source: '/docs/:path*', destination: `${docs}/docs/:path*` },
       )
     }
