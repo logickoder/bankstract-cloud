@@ -82,12 +82,13 @@ def require_admin(
 
 
 def client_ip(request: Request) -> str:
-    # The prod edge is a SINGLE trusted reverse proxy (Caddy), which appends the real peer to the
-    # RIGHT of X-Forwarded-For. So the right-most hop is the trustworthy client IP; every entry to
-    # its left is client-supplied and spoofable. We deliberately do NOT read cf-connecting-ip: the
-    # box is Caddy-fronted, not Cloudflare-proxied, so that header is fully attacker-controlled.
-    # (Trusting the left-most XFF hop or cf-connecting-ip would let a demo caller rotate the header
-    # per request and mint unlimited rate-limit buckets, defeating the 50/month cap.)
+    # The edge in front of the worker (Cloud Run's front end in prod, Caddy self-hosted) appends
+    # the peer it saw to the RIGHT of X-Forwarded-For. So the right-most hop is the trustworthy
+    # caller IP; every entry to its left is client-supplied and spoofable. We deliberately do NOT
+    # read cf-connecting-ip: nothing is Cloudflare-proxied, so that header is attacker-controlled.
+    # (Trusting the left-most XFF hop or cf-connecting-ip would let a caller rotate the header per
+    # request and mint unlimited rate-limit buckets.) When the caller is our own proxy (Vercel),
+    # this is the proxy's egress IP; see demo_client_ip / first_party_bucket for those surfaces.
     xff = request.headers.get("x-forwarded-for")
     if xff:
         return xff.split(",")[-1].strip()
@@ -101,10 +102,19 @@ def _hashed_ip_bucket(prefix: str, salt: str, ip: str) -> str:
     return f"{prefix}:{digest[:32]}"
 
 
+def demo_client_ip(request: Request) -> str:
+    """The demo visitor's IP. The demo proxy is the worker's caller, so client_ip() is only its
+    shared egress IP; the proxy pins the visitor in X-Demo-Client-IP. Trusting that header is safe
+    ONLY because the demo key lives server-side in our own proxy, which is why it is read for
+    demo-key requests alone. A missing header degrades to client_ip() (one shared bucket)."""
+    forwarded = request.headers.get("x-demo-client-ip")
+    return forwarded.strip() if forwarded else client_ip(request)
+
+
 def demo_bucket(request: Request, salt: str) -> str:
     """Bucket for an anonymous demo visitor. Turnstile still gets the real IP for its own bot
     check; we just don't persist it."""
-    return _hashed_ip_bucket("demo", salt, client_ip(request))
+    return _hashed_ip_bucket("demo", salt, demo_client_ip(request))
 
 
 def first_party_bucket(request: Request, salt: str, key_id: str) -> str:

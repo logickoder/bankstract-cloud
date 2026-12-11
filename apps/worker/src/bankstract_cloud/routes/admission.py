@@ -19,7 +19,7 @@ from ..audit import FREE_LIMIT_CLASS, AuditEntry, Endpoint, current_period_start
 from ..auth import AuthContext
 from ..engine import EngineError, UnsupportedStatementError
 from ..responses import error_response
-from ..state import AppState, client_ip, demo_bucket, first_party_bucket
+from ..state import AppState, demo_bucket, demo_client_ip, first_party_bucket
 from ..turnstile import verify_turnstile
 
 
@@ -57,7 +57,7 @@ async def admit_upload(
             return SERVE_SAMPLE
 
     # First-party surfaces parse free of billing but stay per-end-user-IP bounded, so a popular
-    # surface cannot eat the box. Their proxy runs its own Turnstile and forwards the end-user
+    # surface cannot eat the instance. Their proxy runs its own Turnstile and forwards the end-user
     # IP (trust model + missing-header degradation: see first_party_bucket).
     if ctx.is_first_party and not await _free_rate_ok(
         state, first_party_bucket(request, state.settings.rate_limit_ip_salt, ctx.api_key_id)
@@ -87,7 +87,7 @@ async def _verify_turnstile(request: Request, state: AppState, turnstile_token: 
     ok = await verify_turnstile(
         turnstile_token or "",
         secret=state.settings.turnstile_secret_key,
-        remote_ip=client_ip(request),
+        remote_ip=demo_client_ip(request),
     )
     if not ok:
         raise HTTPException(status_code=401, detail="Turnstile verification failed")

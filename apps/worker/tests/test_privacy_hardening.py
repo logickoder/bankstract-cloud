@@ -12,7 +12,7 @@ from starlette.requests import Request
 from bankstract_cloud.audit import AuditEntry
 from bankstract_cloud.clock import utcnow_iso
 from bankstract_cloud.paystack import PaystackError
-from bankstract_cloud.state import client_ip
+from bankstract_cloud.state import client_ip, demo_bucket, demo_client_ip
 from tests.conftest import Harness, auth_header, pdf_upload
 
 
@@ -45,9 +45,15 @@ def test_upload_spool_ceiling_matches_cap_so_pdf_never_spills_to_disk(harness: H
 
 
 def _http_request(
-    *, xff: str | None = None, cf: str | None = None, peer: str = "1.2.3.4"
+    *,
+    xff: str | None = None,
+    cf: str | None = None,
+    demo_ip: str | None = None,
+    peer: str = "1.2.3.4",
 ) -> Request:
     headers: list[tuple[bytes, bytes]] = []
+    if demo_ip is not None:
+        headers.append((b"x-demo-client-ip", demo_ip.encode()))
     if xff is not None:
         headers.append((b"x-forwarded-for", xff.encode()))
     if cf is not None:
@@ -56,17 +62,35 @@ def _http_request(
 
 
 def test_client_ip_trusts_rightmost_forwarded_hop() -> None:
-    # Caddy appends the real peer to the right of XFF; left entries are client-supplied.
+    # The edge (Cloud Run's front end, or Caddy self-hosted) appends the real peer to the right of
+    # XFF; left entries are client-supplied.
     assert client_ip(_http_request(xff="9.9.9.9, 10.0.0.1, 172.16.0.9")) == "172.16.0.9"
 
 
 def test_client_ip_ignores_spoofed_cf_header() -> None:
-    # Box is Caddy-fronted, not CF-proxied: cf-connecting-ip is attacker-controlled, never trusted.
+    # Not CF-proxied: cf-connecting-ip is attacker-controlled, never trusted.
     assert client_ip(_http_request(xff="172.16.0.9", cf="6.6.6.6")) == "172.16.0.9"
 
 
 def test_client_ip_falls_back_to_peer_without_forwarded_header() -> None:
     assert client_ip(_http_request(peer="5.5.5.5")) == "5.5.5.5"
+
+
+def test_demo_client_ip_prefers_proxy_header_over_edge_hop() -> None:
+    # Behind Vercel the right-most XFF hop is Vercel's shared egress IP, so the demo proxy (which
+    # alone holds the demo key) pins the visitor in X-Demo-Client-IP.
+    req = _http_request(xff="7.7.7.7, 76.76.21.1", demo_ip="203.0.113.5")
+    assert demo_client_ip(req) == "203.0.113.5"
+
+
+def test_demo_client_ip_falls_back_to_client_ip_without_header() -> None:
+    assert demo_client_ip(_http_request(xff="7.7.7.7, 76.76.21.1")) == "76.76.21.1"
+
+
+def test_demo_bucket_differs_per_visitor_behind_one_proxy() -> None:
+    a = demo_bucket(_http_request(xff="76.76.21.1", demo_ip="203.0.113.5"), "salt")
+    b = demo_bucket(_http_request(xff="76.76.21.1", demo_ip="203.0.113.6"), "salt")
+    assert a != b
 
 
 # --- Phase 2: demo IP is hashed, never stored raw ---

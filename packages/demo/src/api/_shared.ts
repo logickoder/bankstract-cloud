@@ -13,6 +13,13 @@ const STRIP_HEADERS = new Set([
   'host',
   'cookie',
   'accept-encoding',
+  // Client-settable identity headers: a visitor must never pick its own rate-limit bucket.
+  'x-forwarded-for',
+  'x-real-ip',
+  'cf-connecting-ip',
+  'x-vercel-forwarded-for',
+  'x-demo-client-ip',
+  'x-first-party-client-ip',
 ])
 
 export function jsonError(message: string, status: number): Response {
@@ -22,15 +29,13 @@ export function jsonError(message: string, status: number): Response {
   })
 }
 
+// The visitor IP as our own edge saw it. Vercel sets x-vercel-forwarded-for (and overwrites
+// x-forwarded-for), so a visitor cannot forge either there. Self-host falls back to the left-most
+// x-forwarded-for hop. cf-connecting-ip is never read: nothing is Cloudflare-proxied, so it is
+// attacker-controlled.
 function pickClientIp(request: NextRequest): string {
-  const cf = request.headers.get('cf-connecting-ip')
-  if (cf) return cf
-  const xff = request.headers.get('x-forwarded-for')
-  if (xff) {
-    const first = xff.split(',')[0]
-    if (first) return first.trim()
-  }
-  return ''
+  const forwarded = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for')
+  return forwarded?.split(',')[0]?.trim() ?? ''
 }
 
 // WORKER_URL is server-only + runtime-settable (preferred for self-host); falls back to
@@ -46,8 +51,9 @@ export function workerConfig(): { base: string; apiKey: string } | null {
   return { base, apiKey }
 }
 
-// Copy the client headers (minus hop-by-hop), attach the demo bearer, and pin the real client IP so
-// the worker's per-IP rate limit sees the visitor, not the proxy.
+// Copy the client headers (minus hop-by-hop and identity), attach the demo bearer, and pin the
+// visitor IP in x-demo-client-ip. The worker reads it only for demo-key requests, so its per-IP
+// rate limit sees the visitor, not this proxy's shared egress IP.
 export function proxyHeaders(request: NextRequest, apiKey: string): Headers {
   const headers = new Headers()
   for (const [key, value] of request.headers) {
@@ -55,10 +61,7 @@ export function proxyHeaders(request: NextRequest, apiKey: string): Headers {
   }
   headers.set('authorization', `Bearer ${apiKey}`)
   const clientIp = pickClientIp(request)
-  if (clientIp) {
-    headers.set('x-forwarded-for', clientIp)
-    headers.set('cf-connecting-ip', clientIp)
-  }
+  if (clientIp) headers.set('x-demo-client-ip', clientIp)
   return headers
 }
 
