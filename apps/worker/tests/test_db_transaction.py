@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import psycopg
 import pytest
 
 from bankstract_cloud.state import AppState
@@ -37,8 +38,6 @@ def test_failed_begin_returns_connection_to_pool(
 
         def __exit__(self, *_: object) -> None: ...
 
-    import psycopg
-
     monkeypatch.setattr(psycopg.Connection, "transaction", lambda _self: _Boom())  # pyright: ignore[reportUnknownLambdaType]
     for _ in range(pool.max_size + 1):
         with pytest.raises(OSError), conn:
@@ -46,3 +45,16 @@ def test_failed_begin_returns_connection_to_pool(
     monkeypatch.undo()
     assert pool.get_stats().get("pool_available", 0) >= before
     assert conn.execute("SELECT 1 AS n").fetchone() == {"n": 1}
+
+
+def test_pool_replaces_a_connection_the_server_closed(harness: Harness) -> None:
+    # Neon suspends idle compute and drops pooled SSL connections. The pool must check a
+    # connection before handing it out, not fail the request with OperationalError.
+    conn: Any = _state(harness).conn
+    pool = conn._pool
+    with pool.connection() as c:
+        pid = c.execute("SELECT pg_backend_pid() AS pid").fetchone()["pid"]
+    with psycopg.connect(pool.conninfo, autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    for _ in range(pool.max_size + 1):
+        assert conn.execute("SELECT 1 AS n").fetchone() == {"n": 1}

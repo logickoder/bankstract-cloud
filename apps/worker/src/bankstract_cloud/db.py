@@ -141,6 +141,11 @@ def _require(database_url: str) -> str:
     return database_url
 
 
+def _check_connection(conn: psycopg.Connection[DictRow]) -> None:
+    # ConnectionPool.check_connection is typed for TupleRow pools; this is the same probe.
+    conn.execute("SELECT 1")
+
+
 def connect(database_url: str, *, pool_size: int = 4) -> DBConnection:
     pool = ConnectionPool(
         _require(database_url),
@@ -148,6 +153,11 @@ def connect(database_url: str, *, pool_size: int = 4) -> DBConnection:
         kwargs={"row_factory": dict_row, "autocommit": True},
         min_size=1,
         max_size=pool_size,
+        # Serverless Postgres (Neon) suspends idle compute and drops pooled SSL connections.
+        # Check each connection on checkout (one round trip) and retire idle ones before Neon's
+        # 5-minute suspend, so a request never inherits a dead socket.
+        check=_check_connection,
+        max_idle=240,
         open=True,
     )
     return _PgConnection(pool)
