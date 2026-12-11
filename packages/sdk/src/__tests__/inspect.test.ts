@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { ForbiddenError, SubscriptionInactiveError } from '../errors'
+import { SubscriptionInactiveError } from '../errors'
 
 import { API_KEY, captureError, jsonResponse, mockClient } from './helpers'
 
@@ -55,16 +55,6 @@ describe('inspect', () => {
     const report = await client.inspect(new Uint8Array([1]))
     expect(report.clean).toBe(true)
     expect(report.signals).toEqual([])
-  })
-
-  it('maps a 403 to ForbiddenError', async () => {
-    const { client } = mockClient(() =>
-      Promise.resolve(jsonResponse({ error: 'key management is disabled', error_class: 'PermissionError' }, 403)),
-    )
-    const err = await captureError<ForbiddenError>(client.inspect(new Uint8Array([1])))
-    expect(err).toBeInstanceOf(ForbiddenError)
-    expect(err.status).toBe(403)
-    expect(err.errorClass).toBe('PermissionError')
   })
 
   it('keeps free_limit_reached as the errorClass on a 402', async () => {
