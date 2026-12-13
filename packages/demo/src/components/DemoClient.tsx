@@ -3,7 +3,7 @@
 
 'use client'
 
-import { useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 
 import { SUPPORTED_BANKS } from '../lib/banks'
 import { fetchSample, parseStatement } from '../lib/parse-client'
@@ -25,6 +25,11 @@ export function DemoClient() {
   const turnstile = useRef<TurnstileHandle>(null)
   const sampleIndex = useRef(0)
   const busy = useRef(false)
+
+  // Wake the scale-to-zero worker + DB in the background while the visitor picks a file.
+  useEffect(() => {
+    void fetch('/readyz').catch(() => {})
+  }, [])
 
   async function handleFile(file: File, sample = false) {
     if (busy.current) return // ignore a second drop while a parse is in flight
